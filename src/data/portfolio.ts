@@ -351,6 +351,33 @@ export const SKILLS = [
   },
 ];
 
+export const FAITH_INITIATIVE = {
+  title: 'Musical Gathering',
+  category: 'Music Ministry Outreach',
+  description:
+    'A music ministry outreach program that aims to create spaces for musicians to come together, celebrate Christ through music, and journey to find their purpose and call to share their talent.',
+  reels: [
+    {
+      id: 'DXOiM7rEUs0',
+      label: 'Reel 01',
+      title: 'Musical Gathering — Session I',
+      url: 'https://www.instagram.com/reel/DXOiM7rEUs0/',
+    },
+    {
+      id: 'DZDwfe4TS0-',
+      label: 'Reel 02',
+      title: 'Musical Gathering — Session II',
+      url: 'https://www.instagram.com/reel/DZDwfe4TS0-/',
+    },
+    {
+      id: 'Dc_q5k-Svsg',
+      label: 'Reel 03',
+      title: 'Musical Gathering — Session III',
+      url: 'https://www.instagram.com/reel/Dc_q5k-Svsg/',
+    },
+  ],
+};
+
 export const STATIONS: StationMeta[] = [
   {
     index: 0,
@@ -390,7 +417,7 @@ export const STATIONS: StationMeta[] = [
     accentHex: '#c084fc',
     secondaryHex: '#38bdf8',
     glowRgba: 'rgba(168, 85, 247, 0.28)',
-    tags: ['Jesus Youth', 'Catholic Apologetics', 'Theology of the Body'],
+    tags: ['Jesus Youth', 'Music Ministry', 'Catholic Apologetics', 'Theology of the Body'],
     metaLabel: 'Ministry & Mission',
     isPillar: true,
     t: 1 / 6,
