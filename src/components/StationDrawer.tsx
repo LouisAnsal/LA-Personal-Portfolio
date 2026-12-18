@@ -733,20 +733,23 @@ export function StationDrawer({
                     </div>
 
                     <div className="bento-card p-5 md:col-span-12">
-                      <h3 className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-sky-300 uppercase">
+                      <h3 className="mb-3.5 text-[10px] font-semibold tracking-[0.18em] text-sky-300 uppercase">
                         Core Skills
                       </h3>
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="divide-y divide-white/8">
                         {SKILLS.map((sg) => (
-                          <div key={sg.group}>
-                            <span className="text-[10px] font-medium tracking-[0.12em] text-zinc-400 uppercase">
+                          <div
+                            key={sg.group}
+                            className="grid grid-cols-1 gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-12 sm:items-center sm:gap-4"
+                          >
+                            <span className="text-[10px] font-semibold tracking-[0.14em] text-zinc-400 uppercase sm:col-span-3">
                               {sg.group}
                             </span>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-2 sm:col-span-9">
                               {sg.items.map((item) => (
                                 <span
                                   key={item}
-                                  className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-zinc-200"
+                                  className="rounded-md border border-white/10 bg-white/[0.04] px-3 py-1 text-[10.5px] font-medium text-zinc-200"
                                 >
                                   {item}
                                 </span>
