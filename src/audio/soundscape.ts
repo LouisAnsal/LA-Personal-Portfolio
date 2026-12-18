@@ -33,7 +33,7 @@ export class AmbientSoundscape {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
 
-      const audio = new Audio('/LA_Soundtrack.mp3');
+      const audio = new Audio(`${import.meta.env.BASE_URL}LA_Soundtrack.mp3`);
       audio.loop = true;
       audio.preload = 'auto';
       audio.crossOrigin = 'anonymous';

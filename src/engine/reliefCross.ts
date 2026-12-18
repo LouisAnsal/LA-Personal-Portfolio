@@ -53,7 +53,7 @@ function boxBlurFloat(
  */
 export function createReliefCrossGroup(
   baseChromeMat: THREE.MeshPhysicalMaterial,
-  imageUrl = '/jy-cross-relief.jpg'
+  imageUrl = `${import.meta.env.BASE_URL}jy-cross-relief.jpg`
 ): THREE.Group {
   const container = new THREE.Group();
 

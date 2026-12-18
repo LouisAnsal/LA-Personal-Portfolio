@@ -63,8 +63,8 @@ export const PROFILE = {
   location: 'Ernakulam, Kerala, India',
   email: 'louisansalca@gmail.com',
   linkedin: 'https://linkedin.com/in/louisansal',
-  cvUrl: '/Louis-Ansal-CV.pdf',
-  logoUrl: '/la-logo.png',
+  cvUrl: `${import.meta.env.BASE_URL}Louis-Ansal-CV.pdf`,
+  logoUrl: `${import.meta.env.BASE_URL}la-logo.png`,
   highlights: [
     'Head of Projects & Innovations · String Heads Music',
     'CUSAT University First Rank · M.Voc',

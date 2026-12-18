@@ -45,7 +45,10 @@ export function buildStationOrigin(shared: SharedMaterials): StationBuild {
 export function buildStationFaith(shared: SharedMaterials): StationBuild {
   const group = new THREE.Group();
 
-  const cross = createReliefCrossGroup(shared.chrome, '/jy-cross-relief.jpg');
+  const cross = createReliefCrossGroup(
+    shared.chrome,
+    `${import.meta.env.BASE_URL}jy-cross-relief.jpg`
+  );
   group.add(cross);
 
   const rocks = createFloatingRocks(12, 4.8, 5.4, 3.4, shared.obsidianRock, 21);
