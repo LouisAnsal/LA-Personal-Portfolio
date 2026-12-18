@@ -351,7 +351,19 @@ export const SKILLS = [
   },
 ];
 
-export const FAITH_INITIATIVE = {
+export interface ReelItem {
+  id: string;
+  label: string;
+  title: string;
+  url: string;
+}
+
+export const FAITH_INITIATIVE: {
+  title: string;
+  category: string;
+  description: string;
+  reels: ReelItem[];
+} = {
   title: 'Musical Gathering',
   category: 'Music Ministry Outreach',
   description:

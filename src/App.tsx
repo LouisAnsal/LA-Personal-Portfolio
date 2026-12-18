@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STATIONS, WORKS, type StationMeta, type WorkItem } from './data/portfolio';
+import {
+  FAITH_INITIATIVE,
+  STATIONS,
+  WORKS,
+  type ReelItem,
+  type StationMeta,
+  type WorkItem,
+} from './data/portfolio';
 import { PortfolioWorld } from './engine/PortfolioWorld';
 import { AmbientSoundscape } from './audio/soundscape';
 import { Preloader } from './components/Preloader';
@@ -7,7 +14,7 @@ import { TopHud } from './components/TopHud';
 import { StationRail } from './components/StationRail';
 import { StationBriefing } from './components/StationBriefing';
 import { StationDrawer, type ArchiveTab } from './components/StationDrawer';
-import { VideoModal } from './components/VideoModal';
+import { VideoModal, type MediaPreview } from './components/VideoModal';
 import { CustomCursor } from './components/CustomCursor';
 
 interface PortalHistoryState {
@@ -56,7 +63,7 @@ export function App() {
 
   const [drawerStation, setDrawerStation] = useState<StationMeta | null>(null);
   const [archiveTab, setArchiveTab] = useState<ArchiveTab>('works');
-  const [activeWork, setActiveWork] = useState<WorkItem | null>(null);
+  const [activeMedia, setActiveMedia] = useState<MediaPreview | null>(null);
 
   // Mirror latest UI states into refs for popstate & Escape coordination
   const enteredRef = useRef(entered);
@@ -65,13 +72,13 @@ export function App() {
   drawerStationRef.current = drawerStation;
   const archiveTabRef = useRef(archiveTab);
   archiveTabRef.current = archiveTab;
-  const activeWorkRef = useRef(activeWork);
-  activeWorkRef.current = activeWork;
+  const activeMediaRef = useRef(activeMedia);
+  activeMediaRef.current = activeMedia;
   const webglFallbackRef = useRef(webglFallback);
   webglFallbackRef.current = webglFallback;
 
   const activeStation = STATIONS[activeIndex] ?? STATIONS[0];
-  const isOverlayOpen = !entered || drawerStation !== null || activeWork !== null;
+  const isOverlayOpen = !entered || drawerStation !== null || activeMedia !== null;
 
   const pushPortalHistory = useCallback((next: PortalHistoryState, replace = false) => {
     if (typeof window === 'undefined') return;
@@ -173,8 +180,8 @@ export function App() {
 
       const st = e.state as PortalHistoryState | null;
 
-      // Resume soundtrack if we just popped out of an active video modal
-      if (activeWorkRef.current && (!st || !st.video)) {
+      // Resume soundtrack if we just popped out of an active video/reel modal
+      if (activeMediaRef.current && (!st || !st.video)) {
         if (resumeSoundAfterVideoRef.current) {
           resumeSoundAfterVideoRef.current = false;
           soundRef.current?.enable().then(() => setSoundOn(true));
@@ -183,7 +190,7 @@ export function App() {
 
       // Hit root guard entry (or pre-portal entry): keep user safely at Origin without exiting the page
       if (!st || !st.portal || st.guard) {
-        setActiveWork(null);
+        setActiveMedia(null);
         setDrawerStation(null);
         applyStationMove(0);
         pushPortalHistory({
@@ -196,17 +203,28 @@ export function App() {
         return;
       }
 
-      // Restore video state
+      // Restore video or reel state
       if (st.video) {
-        const foundWork = WORKS.find((w) => w.id === st.video) ?? null;
-        if (foundWork && soundRef.current?.isEnabled()) {
-          resumeSoundAfterVideoRef.current = true;
-          soundRef.current.disable();
-          setSoundOn(false);
+        if (st.video.startsWith('reel:')) {
+          const reelId = st.video.slice(5);
+          const foundReel = FAITH_INITIATIVE.reels.find((r) => r.id === reelId) ?? null;
+          if (foundReel && soundRef.current?.isEnabled()) {
+            resumeSoundAfterVideoRef.current = true;
+            soundRef.current.disable();
+            setSoundOn(false);
+          }
+          setActiveMedia(foundReel ? { kind: 'reel', reel: foundReel } : null);
+        } else {
+          const foundWork = WORKS.find((w) => w.id === st.video) ?? null;
+          if (foundWork && soundRef.current?.isEnabled()) {
+            resumeSoundAfterVideoRef.current = true;
+            soundRef.current.disable();
+            setSoundOn(false);
+          }
+          setActiveMedia(foundWork ? { kind: 'work', work: foundWork } : null);
         }
-        setActiveWork(foundWork);
       } else {
-        setActiveWork(null);
+        setActiveMedia(null);
       }
 
       // Restore drawer state
@@ -454,8 +472,8 @@ export function App() {
   };
 
   const handleCloseDrawer = () => {
-    // If a video modal is open on top, let Escape/close affect only the video first
-    if (activeWorkRef.current) return;
+    // If a video/reel modal is open on top, let Escape/close affect only the modal first
+    if (activeMediaRef.current) return;
     const st = window.history.state as PortalHistoryState | null;
     if (st?.portal && st.drawer && !st.video) {
       window.history.back();
@@ -470,7 +488,7 @@ export function App() {
     goToStation(index, true);
   };
 
-  const handlePlayWork = (work: WorkItem) => {
+  const pauseAudioForMedia = () => {
     if (soundRef.current?.isEnabled()) {
       resumeSoundAfterVideoRef.current = true;
       soundRef.current.disable();
@@ -478,7 +496,11 @@ export function App() {
     } else {
       resumeSoundAfterVideoRef.current = false;
     }
-    setActiveWork(work);
+  };
+
+  const handlePlayWork = (work: WorkItem) => {
+    pauseAudioForMedia();
+    setActiveMedia({ kind: 'work', work });
     pushPortalHistory({
       portal: true,
       station: targetStationRef.current,
@@ -488,13 +510,25 @@ export function App() {
     });
   };
 
-  const handleCloseWork = async () => {
+  const handlePlayReel = (reel: ReelItem) => {
+    pauseAudioForMedia();
+    setActiveMedia({ kind: 'reel', reel });
+    pushPortalHistory({
+      portal: true,
+      station: targetStationRef.current,
+      drawer: drawerStationRef.current?.id ?? null,
+      tab: archiveTabRef.current,
+      video: `reel:${reel.id}`,
+    });
+  };
+
+  const handleCloseMedia = async () => {
     const st = window.history.state as PortalHistoryState | null;
     if (st?.portal && st.video) {
       window.history.back();
       return;
     }
-    setActiveWork(null);
+    setActiveMedia(null);
     if (resumeSoundAfterVideoRef.current) {
       resumeSoundAfterVideoRef.current = false;
       await soundRef.current?.enable();
@@ -576,11 +610,12 @@ export function App() {
         initialArchiveTab={archiveTab}
         onClose={handleCloseDrawer}
         onPlayWork={handlePlayWork}
+        onPlayReel={handlePlayReel}
         onJumpStation={handleDrawerJumpStation}
       />
 
-      {/* Cinema YouTube Video Modal */}
-      <VideoModal work={activeWork} onClose={handleCloseWork} />
+      {/* Cinema YouTube & Instagram Reel Modal */}
+      <VideoModal media={activeMedia} onClose={handleCloseMedia} />
 
       {/* Entry Preloader */}
       <Preloader visible={!entered} onEnter={handleEnter} />

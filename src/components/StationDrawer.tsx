@@ -25,6 +25,7 @@ import {
   SKILLS,
   STATIONS,
   WORKS,
+  type ReelItem,
   type StationMeta,
   type WorkItem,
 } from '../data/portfolio';
@@ -36,6 +37,7 @@ interface StationDrawerProps {
   initialArchiveTab?: ArchiveTab;
   onClose: () => void;
   onPlayWork: (work: WorkItem) => void;
+  onPlayReel: (reel: ReelItem) => void;
   onJumpStation: (index: number) => void;
 }
 
@@ -89,6 +91,7 @@ export function StationDrawer({
   initialArchiveTab = 'works',
   onClose,
   onPlayWork,
+  onPlayReel,
   onJumpStation,
 }: StationDrawerProps) {
   const [archiveTab, setArchiveTab] = useState<ArchiveTab>(initialArchiveTab);
@@ -347,12 +350,11 @@ export function StationDrawer({
 
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {FAITH_INITIATIVE.reels.map((reel) => (
-                      <a
+                      <button
                         key={reel.id}
-                        href={reel.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-purple-400/50 hover:bg-white/[0.07]"
+                        type="button"
+                        onClick={() => onPlayReel(reel)}
+                        className="group flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition hover:border-purple-400/50 hover:bg-white/[0.07]"
                       >
                         <div className="flex items-center gap-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-gradient-to-br from-purple-500/20 via-pink-500/15 to-sky-500/20 text-purple-200 transition group-hover:border-purple-300/60 group-hover:text-white">
@@ -360,15 +362,14 @@ export function StationDrawer({
                           </span>
                           <div>
                             <span className="block text-[10px] font-medium tracking-[0.14em] text-purple-300 uppercase">
-                              {reel.label} · Instagram
+                              {reel.label} · Reel
                             </span>
                             <span className="mt-0.5 block text-xs font-semibold text-white">
                               {reel.title}
                             </span>
                           </div>
                         </div>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>
