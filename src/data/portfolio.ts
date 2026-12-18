@@ -382,10 +382,10 @@ export const FAITH_INITIATIVE: {
       url: 'https://www.instagram.com/reel/DZDwfe4TS0-/',
     },
     {
-      id: 'Dc_q5k-Svsg',
+      id: 'DbAkk1ut3G4',
       label: 'Reel 03',
       title: 'Musical Gathering — Session III',
-      url: 'https://www.instagram.com/reel/Dc_q5k-Svsg/',
+      url: 'https://www.instagram.com/reel/DbAkk1ut3G4/',
     },
   ],
 };
