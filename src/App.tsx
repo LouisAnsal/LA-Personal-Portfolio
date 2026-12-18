@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STATIONS, type StationMeta, type WorkItem } from './data/portfolio';
+import { STATIONS, WORKS, type StationMeta, type WorkItem } from './data/portfolio';
 import { PortfolioWorld } from './engine/PortfolioWorld';
 import { AmbientSoundscape } from './audio/soundscape';
 import { Preloader } from './components/Preloader';
@@ -10,6 +10,25 @@ import { StationDrawer, type ArchiveTab } from './components/StationDrawer';
 import { VideoModal } from './components/VideoModal';
 import { CustomCursor } from './components/CustomCursor';
 
+interface PortalHistoryState {
+  portal: true;
+  guard?: boolean;
+  station: number;
+  drawer: StationMeta['id'] | null;
+  tab?: ArchiveTab;
+  video: string | null;
+}
+
+function buildHash(state: PortalHistoryState): string {
+  const st = STATIONS[state.station] ?? STATIONS[0];
+  if (state.video) return `#${st.code}-${st.id}/video`;
+  if (state.drawer) {
+    const dSt = STATIONS.find((s) => s.id === state.drawer) ?? st;
+    return `#${dSt.code}-${dSt.id}/explore`;
+  }
+  return `#${st.code}-${st.id}`;
+}
+
 export function App() {
   const mountRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<PortfolioWorld | null>(null);
@@ -17,9 +36,12 @@ export function App() {
   const targetStationRef = useRef(0);
   const resumeSoundAfterVideoRef = useRef(false);
 
-  // Discrete 1-scroll = 1-station gesture tracking (handles both mouse wheel & Mac trackpad inertia)
-  const wheelLockedRef = useRef(false);
-  const lastStepTimeRef = useRef(0);
+  // Strict station-by-station scroll lock refs:
+  // While transitLockRef is true (camera moving between stations), all scroll/swipe/arrow inputs are ignored.
+  // gestureConsumedRef also blocks continuous long scrolls / trackpad inertia tails until settled.
+  const transitLockRef = useRef(false);
+  const dockedAtTimeRef = useRef(0);
+  const gestureConsumedRef = useRef(false);
   const lastStepDirRef = useRef(0);
   const prevAbsDeltaRef = useRef(0);
   const wheelQuietTimerRef = useRef<number | null>(null);
@@ -36,9 +58,32 @@ export function App() {
   const [archiveTab, setArchiveTab] = useState<ArchiveTab>('works');
   const [activeWork, setActiveWork] = useState<WorkItem | null>(null);
 
+  // Mirror latest UI states into refs for popstate & Escape coordination
+  const enteredRef = useRef(entered);
+  enteredRef.current = entered;
+  const drawerStationRef = useRef(drawerStation);
+  drawerStationRef.current = drawerStation;
+  const archiveTabRef = useRef(archiveTab);
+  archiveTabRef.current = archiveTab;
+  const activeWorkRef = useRef(activeWork);
+  activeWorkRef.current = activeWork;
+  const webglFallbackRef = useRef(webglFallback);
+  webglFallbackRef.current = webglFallback;
+
   const activeStation = STATIONS[activeIndex] ?? STATIONS[0];
   const isOverlayOpen = !entered || drawerStation !== null || activeWork !== null;
 
+  const pushPortalHistory = useCallback((next: PortalHistoryState, replace = false) => {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.pathname}${window.location.search}${buildHash(next)}`;
+    if (replace) {
+      window.history.replaceState(next, '', url);
+    } else {
+      window.history.pushState(next, '', url);
+    }
+  }, []);
+
+  // Initialize Three.js world & audio
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -52,6 +97,12 @@ export function App() {
         setProgress(t);
         setActiveIndex((prev) => (prev === idx ? prev : idx));
         sound.setFlightState(underwater, isDocked);
+
+        // Release transit lock only once the camera has physically docked at the target station
+        if (isDocked && idx === targetStationRef.current && transitLockRef.current) {
+          transitLockRef.current = false;
+          dockedAtTimeRef.current = performance.now();
+        }
       },
       onSurfaceCross: (goingUnderwater) => {
         sound.playPlunge(goingUnderwater);
@@ -80,13 +131,104 @@ export function App() {
     };
   }, []);
 
-  const goToStation = useCallback((index: number) => {
+  /** Moves 3D camera to a station and locks scroll until arrival */
+  const applyStationMove = useCallback((index: number) => {
     const clamped = Math.max(0, Math.min(STATIONS.length - 1, index));
+    if (
+      !webglFallbackRef.current &&
+      (clamped !== targetStationRef.current || !worldRef.current?.isDocked())
+    ) {
+      transitLockRef.current = true;
+    }
     targetStationRef.current = clamped;
     worldRef.current?.goToStation(clamped);
     setActiveIndex(clamped);
   }, []);
 
+  /** User-initiated station navigation (pushes browser history entry) */
+  const goToStation = useCallback(
+    (index: number, replaceHistory = false) => {
+      const clamped = Math.max(0, Math.min(STATIONS.length - 1, index));
+      const changed = clamped !== targetStationRef.current;
+      applyStationMove(clamped);
+      if (enteredRef.current && (changed || replaceHistory)) {
+        pushPortalHistory(
+          {
+            portal: true,
+            station: clamped,
+            drawer: null,
+            video: null,
+          },
+          replaceHistory
+        );
+      }
+    },
+    [applyStationMove, pushPortalHistory]
+  );
+
+  // Browser Back / Forward navigation handler (prevents Back button from closing webpage)
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      if (!enteredRef.current) return;
+
+      const st = e.state as PortalHistoryState | null;
+
+      // Resume soundtrack if we just popped out of an active video modal
+      if (activeWorkRef.current && (!st || !st.video)) {
+        if (resumeSoundAfterVideoRef.current) {
+          resumeSoundAfterVideoRef.current = false;
+          soundRef.current?.enable().then(() => setSoundOn(true));
+        }
+      }
+
+      // Hit root guard entry (or pre-portal entry): keep user safely at Origin without exiting the page
+      if (!st || !st.portal || st.guard) {
+        setActiveWork(null);
+        setDrawerStation(null);
+        applyStationMove(0);
+        pushPortalHistory({
+          portal: true,
+          guard: false,
+          station: 0,
+          drawer: null,
+          video: null,
+        });
+        return;
+      }
+
+      // Restore video state
+      if (st.video) {
+        const foundWork = WORKS.find((w) => w.id === st.video) ?? null;
+        if (foundWork && soundRef.current?.isEnabled()) {
+          resumeSoundAfterVideoRef.current = true;
+          soundRef.current.disable();
+          setSoundOn(false);
+        }
+        setActiveWork(foundWork);
+      } else {
+        setActiveWork(null);
+      }
+
+      // Restore drawer state
+      if (st.drawer) {
+        const foundStation = STATIONS.find((s) => s.id === st.drawer) ?? null;
+        if (st.tab) setArchiveTab(st.tab);
+        setDrawerStation(foundStation);
+      } else {
+        setDrawerStation(null);
+      }
+
+      // Restore 3D station position
+      if (typeof st.station === 'number') {
+        applyStationMove(st.station);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [applyStationMove, pushPortalHistory]);
+
+  // Strict per-station locked wheel, touch, and keyboard navigation
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -102,36 +244,79 @@ export function App() {
       const absDelta = Math.abs(rawDelta);
       if (absDelta < 4) return;
 
-      const dir = rawDelta > 0 ? 1 : -1;
-      const now = performance.now();
-      const elapsedSinceStep = now - lastStepTimeRef.current;
-
-      // Reset lock after 160ms of wheel silence (end of mouse click or trackpad gesture)
+      // Release gesture lock once scrolling completely pauses for 180ms
       if (wheelQuietTimerRef.current) window.clearTimeout(wheelQuietTimerRef.current);
       wheelQuietTimerRef.current = window.setTimeout(() => {
-        wheelLockedRef.current = false;
+        gestureConsumedRef.current = false;
         prevAbsDeltaRef.current = 0;
-      }, 160);
+      }, 180);
 
-      // Detect a fresh intentional flick while previous trackpad inertia is still coasting
-      const isFreshFlick =
-        elapsedSinceStep > 520 &&
-        absDelta > prevAbsDeltaRef.current * 1.55 &&
-        absDelta > 18;
-      const isDirectionReversal =
-        elapsedSinceStep > 220 && dir !== lastStepDirRef.current && absDelta > 14;
-      const isLongHold = elapsedSinceStep > 1050 && absDelta > 24;
+      // 1. HARD FLIGHT LOCK: Completely ignore any scrolls made while moving between stations
+      const world = worldRef.current;
+      if (!world || transitLockRef.current || !world.isDocked()) {
+        prevAbsDeltaRef.current = absDelta;
+        return;
+      }
 
-      if (wheelLockedRef.current && (isFreshFlick || isDirectionReversal || isLongHold)) {
-        wheelLockedRef.current = false;
+      const dir = rawDelta > 0 ? 1 : -1;
+      const now = performance.now();
+
+      // 2. CONTINUOUS LONG-SCROLL / INERTIA LOCK:
+      // After docking, if the previous scroll stream never paused, only unlock on a distinct new flick
+      // or an intentional direction reversal after settling—never on a single continuous long scroll.
+      if (gestureConsumedRef.current) {
+        const settledMs = now - dockedAtTimeRef.current;
+        const isDistinctNewFlick =
+          settledMs > 220 &&
+          absDelta > prevAbsDeltaRef.current * 1.75 &&
+          absDelta >= 20;
+        const isIntentionalReverse =
+          settledMs > 160 && dir !== lastStepDirRef.current && absDelta >= 14;
+
+        if (isDistinctNewFlick || isIntentionalReverse) {
+          gestureConsumedRef.current = false;
+        } else {
+          prevAbsDeltaRef.current = absDelta;
+          return;
+        }
       }
 
       prevAbsDeltaRef.current = absDelta;
 
-      if (!wheelLockedRef.current && absDelta >= 10) {
-        wheelLockedRef.current = true;
-        lastStepTimeRef.current = now;
-        lastStepDirRef.current = dir;
+      if (absDelta >= 10) {
+        const nextIdx = Math.max(
+          0,
+          Math.min(STATIONS.length - 1, targetStationRef.current + dir)
+        );
+        if (nextIdx !== targetStationRef.current) {
+          gestureConsumedRef.current = true;
+          lastStepDirRef.current = dir;
+          goToStation(nextIdx);
+        }
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (isOverlayOpen) return;
+      // Ignore new touch gestures initiated while still flying between stations
+      if (transitLockRef.current || !worldRef.current?.isDocked()) {
+        touchStartYRef.current = null;
+        touchSteppedRef.current = true;
+        return;
+      }
+      touchStartYRef.current = e.touches[0]?.clientY ?? null;
+      touchSteppedRef.current = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (isOverlayOpen || touchStartYRef.current === null || touchSteppedRef.current) return;
+      if (transitLockRef.current || !worldRef.current?.isDocked()) return;
+
+      const y = e.touches[0]?.clientY ?? touchStartYRef.current;
+      const dy = touchStartYRef.current - y;
+      if (Math.abs(dy) > 36) {
+        touchSteppedRef.current = true;
+        const dir = dy > 0 ? 1 : -1;
         const nextIdx = Math.max(
           0,
           Math.min(STATIONS.length - 1, targetStationRef.current + dir)
@@ -142,23 +327,6 @@ export function App() {
       }
     };
 
-    const onTouchStart = (e: TouchEvent) => {
-      if (isOverlayOpen) return;
-      touchStartYRef.current = e.touches[0]?.clientY ?? null;
-      touchSteppedRef.current = false;
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (isOverlayOpen || touchStartYRef.current === null || touchSteppedRef.current) return;
-      const y = e.touches[0]?.clientY ?? touchStartYRef.current;
-      const dy = touchStartYRef.current - y;
-      if (Math.abs(dy) > 36) {
-        touchSteppedRef.current = true;
-        const dir = dy > 0 ? 1 : -1;
-        goToStation(targetStationRef.current + dir);
-      }
-    };
-
     const onTouchEnd = () => {
       touchStartYRef.current = null;
       touchSteppedRef.current = false;
@@ -166,6 +334,21 @@ export function App() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isOverlayOpen) return;
+      // Lock keyboard stepping until the camera docks at the current target station
+      if (transitLockRef.current || !worldRef.current?.isDocked()) {
+        if (
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowRight' ||
+          e.key === 'PageDown' ||
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'PageUp'
+        ) {
+          e.preventDefault();
+        }
+        return;
+      }
+
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         goToStation(targetStationRef.current + 1);
@@ -200,6 +383,29 @@ export function App() {
 
   const handleEnter = async (withSound: boolean) => {
     setEntered(true);
+    enteredRef.current = true;
+
+    // Seed a guard history entry + active Origin entry so Back button navigates in-app instead of closing the page
+    const baseUrl = `${window.location.pathname}${window.location.search}`;
+    window.history.replaceState(
+      {
+        portal: true,
+        guard: true,
+        station: 0,
+        drawer: null,
+        video: null,
+      } satisfies PortalHistoryState,
+      '',
+      baseUrl
+    );
+    pushPortalHistory({
+      portal: true,
+      guard: false,
+      station: 0,
+      drawer: null,
+      video: null,
+    });
+
     if (withSound) {
       await soundRef.current?.enable();
       setSoundOn(true);
@@ -217,9 +423,51 @@ export function App() {
     }
   };
 
+  const handleOpenStationDrawer = (station: StationMeta, tab?: ArchiveTab) => {
+    if (tab) setArchiveTab(tab);
+    setDrawerStation(station);
+    pushPortalHistory({
+      portal: true,
+      station: targetStationRef.current,
+      drawer: station.id,
+      tab: tab ?? archiveTabRef.current,
+      video: null,
+    });
+  };
+
   const handleOpenArchive = (tab: ArchiveTab) => {
+    const archiveStation = STATIONS[STATIONS.length - 1];
+    // If another drawer is already open, replace its history entry instead of stacking duplicate drawers
+    const alreadyInDrawer = drawerStationRef.current !== null;
     setArchiveTab(tab);
-    setDrawerStation(STATIONS[STATIONS.length - 1]);
+    setDrawerStation(archiveStation);
+    pushPortalHistory(
+      {
+        portal: true,
+        station: targetStationRef.current,
+        drawer: archiveStation.id,
+        tab,
+        video: null,
+      },
+      alreadyInDrawer
+    );
+  };
+
+  const handleCloseDrawer = () => {
+    // If a video modal is open on top, let Escape/close affect only the video first
+    if (activeWorkRef.current) return;
+    const st = window.history.state as PortalHistoryState | null;
+    if (st?.portal && st.drawer && !st.video) {
+      window.history.back();
+    } else {
+      setDrawerStation(null);
+    }
+  };
+
+  const handleDrawerJumpStation = (index: number) => {
+    setDrawerStation(null);
+    // Replace the open drawer history entry with the destination station
+    goToStation(index, true);
   };
 
   const handlePlayWork = (work: WorkItem) => {
@@ -231,9 +479,21 @@ export function App() {
       resumeSoundAfterVideoRef.current = false;
     }
     setActiveWork(work);
+    pushPortalHistory({
+      portal: true,
+      station: targetStationRef.current,
+      drawer: drawerStationRef.current?.id ?? null,
+      tab: archiveTabRef.current,
+      video: work.id,
+    });
   };
 
   const handleCloseWork = async () => {
+    const st = window.history.state as PortalHistoryState | null;
+    if (st?.portal && st.video) {
+      window.history.back();
+      return;
+    }
     setActiveWork(null);
     if (resumeSoundAfterVideoRef.current) {
       resumeSoundAfterVideoRef.current = false;
@@ -273,8 +533,11 @@ export function App() {
           soundOn={soundOn}
           onToggleSound={handleToggleSound}
           onGoHome={() => {
-            setDrawerStation(null);
-            goToStation(0);
+            if (drawerStationRef.current) {
+              handleDrawerJumpStation(0);
+            } else {
+              goToStation(0);
+            }
           }}
           onOpenArchive={handleOpenArchive}
         />
@@ -285,10 +548,10 @@ export function App() {
         station={activeStation}
         hidden={!entered || drawerStation !== null}
         onExplore={() => {
-          if (activeStation.id === 'archive') {
-            setArchiveTab('works');
-          }
-          setDrawerStation(activeStation);
+          handleOpenStationDrawer(
+            activeStation,
+            activeStation.id === 'archive' ? 'works' : undefined
+          );
         }}
       />
 
@@ -298,8 +561,11 @@ export function App() {
           activeIndex={activeIndex}
           progress={progress}
           onSelect={(idx) => {
-            setDrawerStation(null);
-            goToStation(idx);
+            if (drawerStationRef.current) {
+              handleDrawerJumpStation(idx);
+            } else {
+              goToStation(idx);
+            }
           }}
         />
       )}
@@ -308,9 +574,9 @@ export function App() {
       <StationDrawer
         station={drawerStation}
         initialArchiveTab={archiveTab}
-        onClose={() => setDrawerStation(null)}
+        onClose={handleCloseDrawer}
         onPlayWork={handlePlayWork}
-        onJumpStation={goToStation}
+        onJumpStation={handleDrawerJumpStation}
       />
 
       {/* Cinema YouTube Video Modal */}

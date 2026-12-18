@@ -217,7 +217,6 @@ export function StationDrawer({
                           key={s.id}
                           type="button"
                           onClick={() => {
-                            onClose();
                             onJumpStation(s.index);
                           }}
                           className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2 text-left text-xs transition hover:border-white/30 hover:bg-white/[0.08]"
@@ -833,7 +832,6 @@ export function StationDrawer({
                       <button
                         type="button"
                         onClick={() => {
-                          onClose();
                           onJumpStation(0);
                         }}
                         className="mt-6 w-full cursor-pointer rounded-lg border border-white/15 bg-white/[0.04] py-2.5 text-[10px] font-medium tracking-[0.14em] text-zinc-200 uppercase transition hover:border-white/35 hover:text-white"

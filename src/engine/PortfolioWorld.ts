@@ -128,6 +128,7 @@ export class PortfolioWorld {
   private audioLevel = 0;
   private reducedMotion = false;
   private lastReportedIndex = -1;
+  private lastReportedDocked = true;
   private wasUnderwater = false;
   private splashEnergy = 0;
   private callbacks: WorldCallbacks;
@@ -427,6 +428,14 @@ export class PortfolioWorld {
     this.targetT = STATIONS[clamped].t;
   }
 
+  /** True only once the camera has physically arrived and settled at its target station */
+  public isDocked(): boolean {
+    return (
+      Math.abs(this.targetT - this.currentT) < 0.005 &&
+      Math.abs(this.velocityT) < 0.022
+    );
+  }
+
   public setPointer(nx: number, ny: number): void {
     this.pointer.set(nx, ny);
   }
@@ -622,15 +631,15 @@ export class PortfolioWorld {
     });
 
     const activeIndex = Math.round(scaled);
-    const isDocked =
-      Math.abs(this.currentT - STATIONS[activeIndex].t) < 0.008 &&
-      Math.abs(velocity) < 0.025;
+    const isDocked = this.isDocked();
     if (
       activeIndex !== this.lastReportedIndex ||
+      isDocked !== this.lastReportedDocked ||
       Math.abs(velocity) > 0.0004 ||
       this.elapsed < 0.2
     ) {
       this.lastReportedIndex = activeIndex;
+      this.lastReportedDocked = isDocked;
       this.callbacks.onProgress?.(
         this.currentT,
         activeIndex,
