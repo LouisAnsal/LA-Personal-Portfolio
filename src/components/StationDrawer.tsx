@@ -38,12 +38,20 @@ interface StationDrawerProps {
   onJumpStation: (index: number) => void;
 }
 
-function WorkCard({ work, onPlay }: { work: WorkItem; onPlay: (w: WorkItem) => void }) {
+function WorkCard({
+  work,
+  onPlay,
+  className = '',
+}: {
+  work: WorkItem;
+  onPlay: (w: WorkItem) => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       onClick={() => onPlay(work)}
-      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0b0b14]/90 text-left transition hover:border-purple-400/50 hover:shadow-[0_14px_32px_-12px_rgba(168,85,247,0.3)]"
+      className={`group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0b0b14]/90 text-left transition hover:border-purple-400/50 hover:shadow-[0_14px_32px_-12px_rgba(168,85,247,0.3)] ${className}`}
     >
       <div className="relative aspect-video w-full overflow-hidden bg-zinc-900">
         <img
@@ -301,7 +309,7 @@ export function StationDrawer({
                   </div>
                 </div>
 
-                <div className="bento-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center md:col-span-12">
+                <div className="bento-card p-5 md:col-span-12">
                   <div>
                     <span className="text-[10px] font-semibold tracking-[0.18em] text-zinc-400 uppercase">
                       Theological Explorations
@@ -315,14 +323,6 @@ export function StationDrawer({
                       —articulating faith with intellectual rigor, clarity, and modern storytelling.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onPlayWork(WORKS[0])}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-purple-300/40 bg-purple-500/15 px-4 py-2 text-[10px] font-medium tracking-[0.14em] text-purple-100 uppercase transition hover:bg-purple-500/25"
-                  >
-                    <Play className="h-3 w-3 fill-current" />
-                    Watch Revealed 2025
-                  </button>
                 </div>
               </div>
             )}
@@ -369,7 +369,7 @@ export function StationDrawer({
                     </p>
                   </div>
 
-                  <div className="bento-card flex flex-col justify-between p-5 md:col-span-3">
+                  <div className="bento-card flex flex-col justify-start p-5 md:col-span-3">
                     <span className="text-[10px] font-semibold tracking-[0.16em] text-sky-300 uppercase">
                       Disciplines
                     </span>
@@ -500,7 +500,7 @@ export function StationDrawer({
             {/* ================= DESIGN BENTO ================= */}
             {station.id === 'design' && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                <div className="bento-card p-6 md:col-span-5">
+                <div className="bento-card p-6 md:col-span-6">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <span className="text-[10px] font-semibold tracking-[0.16em] text-purple-300 uppercase">
                       UI/UX Internship
@@ -524,22 +524,9 @@ export function StationDrawer({
                   </div>
                 </div>
 
-                <div className="bento-card flex flex-col items-center justify-center p-6 text-center md:col-span-3">
-                  <div className="flex h-28 w-28 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03]">
-                    <img
-                      src={PROFILE.logoUrl}
-                      alt="LA monogram"
-                      className="h-14 w-14 object-contain drop-shadow-[0_0_18px_rgba(232,121,249,0.55)]"
-                    />
-                  </div>
-                  <span className="mt-3 text-[10px] font-medium tracking-[0.18em] text-zinc-400 uppercase">
-                    Brand Monogram
-                  </span>
-                </div>
-
-                <div className="md:col-span-4">
+                <div className="flex md:col-span-6">
                   {designWorks.map((w) => (
-                    <WorkCard key={w.id} work={w} onPlay={onPlayWork} />
+                    <WorkCard key={w.id} work={w} onPlay={onPlayWork} className="h-full" />
                   ))}
                 </div>
               </div>
@@ -726,30 +713,30 @@ export function StationDrawer({
                           <p className="mt-1 text-xs text-zinc-200">{PUBLICATION.title}</p>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="bento-card p-5 md:col-span-6">
-                      <h3 className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-purple-300 uppercase">
-                        Volunteering &amp; Leadership
-                      </h3>
-                      <div className="space-y-3">
-                        {LEADERSHIP.map((l) => (
-                          <div key={l.role}>
-                            <div className="flex flex-wrap items-baseline justify-between gap-1">
-                              <h4 className="text-xs font-semibold text-white">{l.role}</h4>
-                              <span className="text-[10px] text-zinc-400">{l.period}</span>
+                      <div className="bento-card p-5">
+                        <h3 className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-purple-300 uppercase">
+                          Volunteering &amp; Leadership
+                        </h3>
+                        <div className="space-y-3">
+                          {LEADERSHIP.map((l) => (
+                            <div key={l.role}>
+                              <div className="flex flex-wrap items-baseline justify-between gap-1">
+                                <h4 className="text-xs font-semibold text-white">{l.role}</h4>
+                                <span className="text-[10px] text-zinc-400">{l.period}</span>
+                              </div>
+                              <p className="mt-0.5 text-xs text-zinc-400">{l.detail}</p>
                             </div>
-                            <p className="mt-0.5 text-xs text-zinc-400">{l.detail}</p>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="bento-card p-5 md:col-span-6">
+                    <div className="bento-card p-5 md:col-span-12">
                       <h3 className="mb-3 text-[10px] font-semibold tracking-[0.18em] text-sky-300 uppercase">
                         Core Skills
                       </h3>
-                      <div className="space-y-3">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         {SKILLS.map((sg) => (
                           <div key={sg.group}>
                             <span className="text-[10px] font-medium tracking-[0.12em] text-zinc-400 uppercase">
