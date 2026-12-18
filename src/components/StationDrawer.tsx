@@ -481,9 +481,6 @@ export function StationDrawer({
                       ...station.tags,
                       'Mobile App Development',
                       'Web Applications',
-                      'React / TypeScript',
-                      'Three.js / WebGL',
-                      'Python / ML Audio',
                     ].map((skill) => (
                       <span
                         key={skill}
@@ -579,11 +576,10 @@ export function StationDrawer({
                         key={id}
                         type="button"
                         onClick={() => setArchiveTab(id)}
-                        className={`cursor-pointer rounded-md px-3.5 py-1.5 text-[10px] font-medium tracking-[0.12em] uppercase transition ${
-                          archiveTab === id
-                            ? 'bg-white/14 text-white'
-                            : 'text-zinc-400 hover:text-white'
-                        }`}
+                        className={`cursor-pointer rounded-md px-3.5 py-1.5 text-[10px] font-medium tracking-[0.12em] uppercase transition ${archiveTab === id
+                          ? 'bg-white/14 text-white'
+                          : 'text-zinc-400 hover:text-white'
+                          }`}
                       >
                         {label}
                       </button>
@@ -608,11 +604,10 @@ export function StationDrawer({
                           key={f}
                           type="button"
                           onClick={() => setWorkFilter(f)}
-                          className={`cursor-pointer rounded-md border px-3 py-1 text-[10px] font-medium tracking-[0.12em] uppercase transition ${
-                            workFilter === f
-                              ? 'border-pink-400/60 bg-pink-500/20 text-white'
-                              : 'border-white/10 bg-white/[0.02] text-zinc-400 hover:text-white'
-                          }`}
+                          className={`cursor-pointer rounded-md border px-3 py-1 text-[10px] font-medium tracking-[0.12em] uppercase transition ${workFilter === f
+                            ? 'border-pink-400/60 bg-pink-500/20 text-white'
+                            : 'border-white/10 bg-white/[0.02] text-zinc-400 hover:text-white'
+                            }`}
                         >
                           {f}
                         </button>

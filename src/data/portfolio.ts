@@ -390,7 +390,7 @@ export const STATIONS: StationMeta[] = [
     accentHex: '#c084fc',
     secondaryHex: '#38bdf8',
     glowRgba: 'rgba(168, 85, 247, 0.28)',
-    tags: ['Jesus Youth', 'Catholic', 'Catholic Apologetics', 'Theology of the Body'],
+    tags: ['Jesus Youth', 'Catholic Apologetics', 'Theology of the Body'],
     metaLabel: 'Ministry & Mission',
     isPillar: true,
     t: 1 / 6,
